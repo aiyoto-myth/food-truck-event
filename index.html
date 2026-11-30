@@ -312,7 +312,7 @@ var FREE_LOG = 3;
 /* 11-25 (attack fix #6, user approved): gift codes are checked by app-bizz-api; their fingerprints are no longer in this
    page, so they can't be cracked offline. giftAsk(h) asks the server once; GIFT keeps the old call sites working. */
 var GIFT_OK = {};
-function giftAsk(h){ return fetch('https://app-bizz-api.whop.site/api/verify', {method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({app:APP_KEY, gift:h})}).then(function(r){ return r.json(); }).then(function(j){ GIFT_OK[h] = !!(j && j.ok && j.valid); return GIFT_OK[h]; }, function(){ return false; }); }
+function giftAsk(h){ return fetch('https://app-bizz-api.whop.site/api/verify', {method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({app:APP_KEY, gift:h})}).then(function(r){ if(!r.ok) throw new Error('http ' + r.status); return r.json(); }).then(function(j){ if(!j || !j.ok) throw new Error('bad reply'); GIFT_OK[h] = !!j.valid; return GIFT_OK[h]; }); }   // rejects when the check itself failed: that is not "wrong code"
 var GIFT = { indexOf: function(h){ return GIFT_OK[h] ? 0 : -1; }, some: function(){ return true; }, length: 1 };
 var GC_CODE = 'bookingcheck';   // 11-24: GoatCounter site (it was off: nothing about visits was measured before)
 var KEY = 'bc.plan.v2', MINE = 'bc.plan.mine', LOGKEY = 'bc.log.v1', PROKEY = 'bc.pro';
@@ -493,7 +493,8 @@ function counterText(r, evName){
 var S = Object.assign({}, DEFAULTS), EX = false, SHARED = false;
 function plan(){ var p = {feeMode:S.feeMode}; FIELDS.forEach(function(f){ if(!TEXT[f]) p[f] = S[f]; }); return p; }
 function ready(){ return has(S.oMid) && num(S.oMid)>0 && has(S.ticket) && num(S.ticket)>0; }
-function save(){ if(!SHARED) lsSet(KEY, {s:S, ex:EX}); }
+var SYNC = null;
+function save(){ if(SHARED || (SYNC && !SYNC.ok())) return; lsSet(KEY, {s:S, ex:EX}); if(SYNC) SYNC.saved(); }
 function load(){ var o = lsGet(KEY, null); if(o && o.s && typeof o.s==='object'){ S = Object.assign({}, DEFAULTS, o.s); EX = !!o.ex; } }
 function toForm(){
   FIELDS.forEach(function(f){ var el = $(f); if(el) el.value = S[f]==null ? '' : S[f]; });
@@ -673,6 +674,17 @@ function renderPro(){
 function renderAll(){ renderReceipt(); renderLog(); renderPro(); }
 
 /* ---------- actions ---------- */
+/* Are there numbers on the page that would be gone if they were replaced? Not the example, not numbers already in the log, not an empty form. */
+var COSTS = KEEP_ON_RESET.filter(function(k){ return k !== 'cur'; });
+function same(a, b, ks){ return ks.every(function(k){ return String(a[k] == null ? '' : a[k]) === String(b[k] == null ? '' : b[k]); }); }
+function unsaved(){
+  if(EX || SHARED) return false;
+  var all = Object.keys(DEFAULTS).filter(function(k){ return k !== 'cur'; }), ev = all.filter(function(k){ return COSTS.indexOf(k) < 0; });
+  var log = getLog().map(function(e){ return Object.assign({}, DEFAULTS, (e.s && typeof e.s === 'object') ? e.s : {}); });
+  if(!same(S, DEFAULTS, ev)) return !log.some(function(s){ return same(S, s, all); });
+  return !same(S, DEFAULTS, COSTS) && !log.some(function(s){ return same(S, s, COSTS); });
+}
+function okToReplace(what){ return !unsaved() || confirm(what + ' The numbers on the page now' + (S.evName.trim() ? ' (' + S.evName.trim() + ')' : '') + ' are not in your event log and will be lost. (Cancel, then press "Save to my event log" to keep them.)'); }
 function saveToLog(){
   if(!LAST || !LAST.verdict){ note('Fill in a normal day’s orders and your average order first.'); return; }
   if(EX){ note('These are example numbers. Put in your own before saving.'); return; }
@@ -713,7 +725,11 @@ document.addEventListener('change', function(e){
   if(t.id==='evType' || t.id==='cur'){ S[t.id] = t.value; save(); renderAll(); }
   if(t.id==='restoreIn' && t.files && t.files[0]){
     var fr = new FileReader();
-    fr.onload = function(){ try{ var o = JSON.parse(fr.result); if(o && Array.isArray(o.log)){ setLog(o.log); renderAll(); note('Backup restored: '+getLog().length+' events.'); } else note('That file isn’t a Booking Check backup.'); }catch(err){ note('That file isn’t a Booking Check backup.'); } };
+    fr.onload = function(){ try{ var o = JSON.parse(fr.result); if(o && Array.isArray(o.log)){
+      var ids = {}; o.log.forEach(function(x){ if(x && x.id) ids[x.id] = JSON.stringify(x); });
+      var lost = getLog().filter(function(x){ return ids[x.id] !== JSON.stringify(x); });
+      if(lost.length && !confirm('Restore this backup? It replaces your whole event log. ' + lost.length + ' event' + (lost.length === 1 ? '' : 's') + ' here ' + (lost.length === 1 ? 'is' : 'are') + ' not in the backup, or different there, and will be lost: ' + lost.slice(0, 5).map(function(x){ return x.name || 'Untitled event'; }).join(', ') + (lost.length > 5 ? ' …' : '') + '.')){ t.value = ''; note('Nothing was changed.'); return; }
+      setLog(o.log); renderAll(); note('Backup restored: '+getLog().length+' events.'); } else note('That file isn’t a Booking Check backup.'); }catch(err){ note('That file isn’t a Booking Check backup.'); } };
     fr.readAsText(t.files[0]);
   }
 });
@@ -725,14 +741,14 @@ document.addEventListener('click', function(e){
   if(b.id==='btnShare'){ if(!LAST){ note('Fill in your numbers first.'); return; } track('share'); return copy(shareLink(), 'Link copied. Whoever opens it sees these numbers; their own saved numbers stay safe.'); }
   if(b.id==='btnCounter'){ var tx = counterText(LAST, S.evName.trim()); if(!tx){ note('Fill in your numbers first.'); return; } track('counter'); return copy(tx, 'Message copied. Read it over, then paste it into your reply to the organizer.'); }
   if(b.id==='btnPrint'){ track('print'); window.print(); return; }
-  if(b.id==='btnExample'){ S = Object.assign({}, DEFAULTS, EXAMPLE, {cur:S.cur}); EX = true; leaveShared(); save(); toForm(); renderAll(); note('Example loaded. Change any number to make it yours.'); return; }
+  if(b.id==='btnExample'){ if(!okToReplace('Load the example?')) return; S = Object.assign({}, DEFAULTS, EXAMPLE, {cur:S.cur}); EX = true; leaveShared(); save(); toForm(); renderAll(); note('Example loaded. Change any number to make it yours.'); return; }
   if(b.id==='btnClearEx' || b.id==='btnReset'){
     var keep = {};
     if(b.id==='btnReset') KEEP_ON_RESET.forEach(function(k){ keep[k] = S[k]; }); else keep = {cur:S.cur};
     S = Object.assign({}, DEFAULTS, keep); EX = false; leaveShared(); save(); toForm(); renderAll();
     note(b.id==='btnReset' ? 'New event. Your costs, hours and average order were kept.' : 'Example cleared.'); $('evName').focus(); return;
   }
-  if(b.id==='btnMine'){ var mine = lsGet(MINE, null); SHARED = false; if(mine && mine.s){ S = Object.assign({}, DEFAULTS, mine.s); EX = !!mine.ex; } else S = Object.assign({}, DEFAULTS); save(); toForm(); renderAll(); $('sharedNote').hidden = true; note('Back to your own numbers.'); return; }
+  if(b.id==='btnMine'){ SHARED = false; S = Object.assign({}, DEFAULTS); EX = false; load(); save(); toForm(); renderAll(); $('sharedNote').hidden = true; note('Back to your own numbers.'); return; }
   if(b.id==='btnHelper'){
     var att = num(S.att), v = Math.max(1, Math.round(num(S.vendors))||1), bp = num(S.buyPct);
     if(!att){ note('Put in the people per day first.'); $('att').focus(); return; }
@@ -744,11 +760,12 @@ document.addEventListener('click', function(e){
     var em = ($('proEmail').value||'').trim().toLowerCase();
     if(em && em.indexOf('@')<0){
       var code = em.toUpperCase().replace(/\s+/g,'');
+      if(!window.crypto || !crypto.subtle){ $('proNote').textContent = 'This browser can\u2019t check codes. Try another browser.'; return; }
       $('proNote').textContent = 'Checking…';
       sha256hex(code).then(function(hx){ return giftAsk(hx).then(function(){ return hx; }); }).then(function(hx){
         if(GIFT.indexOf(hx)>=0){ PRO = {email:'', gift:hx.slice(0,12)}; lsSet(PROKEY, PRO); track('pro-gift'); renderAll(); say('Pro unlocked'); }
         else $('proNote').textContent = 'That code didn\u2019t work. Check it against your email, letter for letter.';
-      }, function(){ $('proNote').textContent = 'This browser can\u2019t check codes. Try another browser.'; });
+      }).catch(function(){ $('proNote').textContent = 'Couldn\u2019t check the code right now. That says nothing about your code: try again in a few minutes.'; });
       return;
     }
     if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){ $('proEmail').focus(); $('proNote').textContent = 'Enter the email you used on Whop, or your gift code.'; return; }
@@ -771,6 +788,7 @@ document.addEventListener('click', function(e){
   }
   if(d.open){
     var e3 = getLog().filter(function(x){ return x.id===d.open; })[0]; if(!e3) return;
+    if(!okToReplace('Open ' + (e3.name || 'this event') + '?')) return;
     S = Object.assign({}, DEFAULTS, (e3.s && typeof e3.s==='object') ? e3.s : {}); EX = false; leaveShared(); save(); toForm(); renderAll(); window.scrollTo({top:0,behavior:'smooth'}); note('Opened '+(e3.name||'event')+'.'); return;
   }
   if(d.del){
@@ -779,6 +797,66 @@ document.addEventListener('click', function(e){
     return;
   }
 });
+
+/* ---------- two tabs of this page (11-30) ----------
+   Both tabs save to the same place. What the other tab saved is read in and drawn at once; while someone is in a text box here
+   it waits until they leave the box, then what they typed is put back on top. Until then this tab doesn't save its older copy.
+   o.key = the work; o.also = other keys to redraw for; o.take() = read storage again and redraw; o.keep = boxes that aren't saved work. */
+function tabSync(o){
+  var seen = get(), pending = false, taking = false, el0 = null, v0 = null, inEl = null, inAt = 0, down = false;
+  function get(){ try{ return localStorage.getItem(o.key); }catch(e){ return null; } }
+  function q(p){ try{ return p ? document.querySelector(p) : null; }catch(e){ return null; } }
+  function box(){ var a = document.activeElement; return a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName) && !/^(checkbox|radio|button|submit|file)$/.test(a.type) ? a : null; }
+  function path(e){
+    if(e.id) return '#' + CSS.escape(e.id);
+    var s = e.tagName.toLowerCase(), n = 0, p = e.parentElement && e.parentElement.closest('[id],[data-i]');
+    Array.prototype.forEach.call(e.attributes, function(a){ if(/^data-|^name$/.test(a.name) || (a.name === 'value' && /^(checkbox|radio)$/.test(e.type))){ s += '[' + a.name + '="' + CSS.escape(a.value) + '"]'; n++; } });
+    return n ? (p ? path(p) + ' ' : '') + s : '';
+  }
+  function hold(b, v){ if(el0 !== b){ el0 = b; v0 = v; } }
+  function changed(){ pending = true; var b = box(); if(b) hold(b, inEl === b && Date.now() - inAt < 1500 ? null : b.value); if(!b || document.hidden) apply(); }
+  function apply(){
+    if(taking || !pending) return;
+    pending = false; taking = true;
+    var a = document.activeElement, ap = a && a !== document.body ? path(a) : '', cur = null, e0 = el0, was = v0;
+    var p0 = e0 ? path(e0) : '', v1 = e0 ? e0.value : '', typed = e0 && v1 !== was && !(o.keep && e0.matches(o.keep));
+    var row = e0 && (!e0.id || /\d$/.test(e0.id) || Object.keys(e0.dataset).length > 0);
+    var kept = o.keep ? Array.prototype.map.call(document.querySelectorAll(o.keep), function(e){ return [path(e), e.type === 'checkbox' ? e.checked : e.value]; }) : [];
+    el0 = v0 = null;
+    try{ cur = [a.selectionStart, a.selectionEnd]; }catch(e){}
+    if(ap) a.blur();
+    o.take(); seen = get();
+    kept.forEach(function(k){ var e = q(k[0]); if(!e) return; if(e.type === 'checkbox') e.checked = k[1]; else e.value = k[1]; });
+    taking = false;
+    var e2 = typed ? q(p0) : null;
+    if(e2 && e2.value !== v1 && (was === null || e2.value === was || !row)){   // a row box the other tab changed or moved keeps the other tab's value
+      e2.value = v1;
+      ['input', 'change'].forEach(function(t){ e2.dispatchEvent(new Event(t, {bubbles: true})); });
+    }
+    var a2 = q(ap);
+    if(a2 && a2 !== document.activeElement){ a2.focus({preventScroll: true}); try{ if(cur && cur[0] != null) a2.setSelectionRange(cur[0], cur[1]); }catch(e){} }
+  }
+  function look(){ if(get() !== seen) changed(); }
+  window.addEventListener('storage', function(e){ if(e.key === o.key ? get() !== seen : e.key === null || (o.also || []).indexOf(e.key) >= 0) changed(); });
+  window.addEventListener('focus', look); window.addEventListener('pageshow', look);   // a tab that was asleep may have missed the event
+  document.addEventListener('visibilitychange', function(){ if(!document.hidden) look(); else apply(); });
+  window.addEventListener('pagehide', apply);
+  document.addEventListener('input', function(e){ inEl = e.target; inAt = Date.now(); }, true);
+  document.addEventListener('pointerdown', function(){ down = true; }, true);
+  ['pointerup', 'pointercancel'].forEach(function(t){ document.addEventListener(t, function(){ down = false; if(document.activeElement !== el0) setTimeout(apply, 0); }, true); });
+  document.addEventListener('focusout', function(){ if(pending) setTimeout(function(){ if(!down) apply(); }, 0); });
+  document.addEventListener('click', function(e){ if(pending && e.target !== el0) apply(); }, true);   // a button works on the newest data
+  document.addEventListener('change', function(){ if(pending) setTimeout(apply, 0); }, true);
+  return {
+    ok: function(){   // may this tab save? not while the other tab's version hasn't been read in
+      if(taking) return false;
+      if(get() === seen) return true;
+      if(!pending){ pending = true; var b = box(); if(b) hold(b, null); else setTimeout(apply, 0); }
+      return false;
+    },
+    saved: function(){ seen = get(); }
+  };
+}
 
 /* ---------- start ---------- */
 load();
@@ -793,6 +871,11 @@ if(shared){
 }
 affCode();
 toForm(); renderAll();
+SYNC = tabSync({key: KEY, also: [LOGKEY, PROKEY], keep: '#proEmail,[id^="as_"],[id^="ah_"],[id^="ax_"],[id^="aw_"],[id^="an_"]', take: function(){
+  PRO = lsGet(PROKEY, null); if(!PRO || typeof PRO !== 'object') PRO = {email:''};
+  if(!SHARED){ S = Object.assign({}, DEFAULTS); EX = false; load(); toForm(); }   // someone else's shared numbers stay up
+  renderAll();
+}});
 try{ var seenPro = false; new IntersectionObserver(function(es){ es.forEach(function(x){ if(x.isIntersecting && !seenPro && !isPro()){ seenPro = true; track('pro-view'); } }); }).observe($('proSec')); }catch(e){}
 if(SRC) track('via-' + SRC, 0, true);
 if(GC_CODE){ var gs = document.createElement('script'); gs.async = true; gs.src = '//gc.zgo.at/count.js'; gs.setAttribute('data-goatcounter', 'https://'+GC_CODE+'.goatcounter.com/count'); document.head.appendChild(gs); }
