@@ -350,6 +350,46 @@ function track(name, tries, plain){ try{ if(!GC_CODE) return;
   GCQ.push(name); if(SRC && !plain) GCQ.push(name + '.' + SRC);
   if(!GCBUSY){ GCBUSY = true; setTimeout(gcDrain, 1500); }
 }catch(e){} }
+/* ---------- unified funnel (marketing/FUNNEL_STANDARD.md, 12-06): extra u-* events next to the ones above, each once per tab;
+   every one also goes out as "<event>.mail" (this tab came in on a letter code: bc + digits, or its -s; the letters so far carry
+   no code, so today everything is .web) or "<event>.web". Own data = the plan on screen when it is not the example (the page
+   itself turns the example into "yours" once its orders/ticket/fee are changed) and not someone's shared numbers.
+   u-size-<band>: events in the event log, the thing the free limit counts; the highest band sent is kept in bc.u.size and every
+   band between it and a new one is sent once. A self-test visit (?via=selftest*) sends these only as "<event>.<via>";
+   with &fire=all each one is sent once at load. ---------- */
+var U_ALL = ['u-start','u-result','u-export','u-wall','u-return','u-size-1','u-size-2','u-size-3-5','u-size-6-10','u-size-11-20','u-size-21-50','u-size-51+'];
+var U_BANDS = [[1, '1'], [2, '2'], [3, '3-5'], [6, '6-10'], [11, '11-20'], [21, '21-50'], [51, '51+']];
+var U_ONCE = {}, U_SZ = null, U_TEST = SRC.indexOf('selftest') === 0, U_MAIL = /^bc[a-z]?\d{3,4}(-s)?$/.test(SRC);
+function uSend(n){ if(U_TEST){ track(n + '.' + SRC, 0, true); return; } track(n, 0, true); track(n + (U_MAIL ? '.mail' : '.web'), 0, true); }
+function uOnce(n){ if(U_ONCE[n]) return; U_ONCE[n] = 1; uSend(n); }
+function uSize(c){
+  if(U_TEST) return;
+  var k = -1; U_BANDS.forEach(function(b, i){ if(c >= b[0]) k = i; });
+  if(U_SZ === null){ U_SZ = -1; try{ var h = parseInt(localStorage.getItem('bc.u.size'), 10); if(h >= 0 && h < U_BANDS.length) U_SZ = h; }catch(e){} }
+  if(k <= U_SZ) return;
+  for(var i = U_SZ + 1; i <= k; i++) uSend('u-size-' + U_BANDS[i][1]);
+  U_SZ = k; try{ localStorage.setItem('bc.u.size', String(k)); }catch(e){}
+}
+function uToday(){ var d = new Date(); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); }
+/* the day own data was first seen here (bc.u.day); opening the page on a later day with own data still saved is u-return */
+function uDay(own, atLoad){
+  if(U_TEST) return;
+  try{
+    var t = parseInt(localStorage.getItem('bc.u.day'), 10);
+    if(!own){ if(atLoad) localStorage.removeItem('bc.u.day'); return; }
+    if(!(t > 0)) localStorage.setItem('bc.u.day', String(uToday()));
+    else if(atLoad && t < uToday()) uOnce('u-return');
+  }catch(e){}
+}
+function uOwnPlan(){ return !EX && !SHARED && FIELDS.some(function(k){ return k !== 'cur' && String(S[k] == null ? '' : S[k]) !== String(DEFAULTS[k] == null ? '' : DEFAULTS[k]); }); }
+/* after an edit here: u-start on own numbers; u-result once those numbers give a verdict (the receipt's stamp) */
+function uCheck(imported){ try{
+  var n = getLog().length; if(n > 0){ uSize(n); uDay(true, false); if(imported) uOnce('u-start'); }
+  if(!uOwnPlan()) return;
+  uOnce('u-start'); uDay(true, false);
+  if(LAST && LAST.verdict) uOnce('u-result');
+}catch(e){} }
+function uExport(log){ try{ if(uOwnPlan() || (log && getLog().length > 0)) uOnce('u-export'); }catch(e){} }   // the example or someone's shared numbers don't count; the log's CSV/backup does
 function lsGet(k, d){ try{ var t = localStorage.getItem(k); return t ? JSON.parse(t) : d; }catch(e){ return d; } }
 function lsSet(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); return true; }catch(e){ return false; } }
 
@@ -690,11 +730,11 @@ function saveToLog(){
   if(!LAST || !LAST.verdict){ note('Fill in a normal day’s orders and your average order first.'); return; }
   if(EX){ note('These are example numbers. Put in your own before saving.'); return; }
   var log = getLog();
-  if(!isPro() && log.length >= FREE_LOG){ note('The free log holds '+FREE_LOG+' events. Delete one, or get Pro ('+PRICE+') for an unlimited log.'); track('log-limit'); $('proSec').scrollIntoView({behavior:'smooth'}); return; }
+  if(!isPro() && log.length >= FREE_LOG){ note('The free log holds '+FREE_LOG+' events. Delete one, or get Pro ('+PRICE+') for an unlimited log.'); track('log-limit'); uOnce('u-wall'); $('proSec').scrollIntoView({behavior:'smooth'}); return; }
   var snap = {}; Object.keys(DEFAULTS).forEach(function(k){ snap[k] = S[k]; });
   log.push({id:'e'+Date.now().toString(36), name:S.evName, date:S.evDate, type:S.evType, s:snap, p:Object.assign({}, LAST.p), expSales:LAST.expSales, expProfit:LAST.at.mid.profit, verdict:LAST.verdict, actual:null, saved:new Date().toISOString().slice(0,10)});
   if(!setLog(log)){ note('Couldn’t save: this browser blocks storage (private mode?).'); return; }
-  track('log-save'); renderLog(); note('Saved. After the event, put in what you really sold.'+(isPro()?'':' ('+log.length+' of '+FREE_LOG+' free.)'));
+  track('log-save'); uCheck(); renderLog(); note('Saved. After the event, put in what you really sold.'+(isPro()?'':' ('+log.length+' of '+FREE_LOG+' free.)'));
 }
 function csv(){
   var lines = [['event','date','kind','days','expected_sales','expected_kept','real_sales','real_kept','per_hour','sold_vs_guess','weather','notes'].join(',')];
@@ -717,20 +757,20 @@ document.addEventListener('input', function(e){
     if(!STARTED){ STARTED = true; track('tool-start'); }
     S[t.id] = t.value;
     if(EX && ['oMid','ticket','feeFlat','feePct'].indexOf(t.id)>=0){ EX = false; $('exampleNote').hidden = true; }
-    leaveShared(); save(); renderReceipt();
+    leaveShared(); save(); renderReceipt(); uCheck();
   }
 });
 document.addEventListener('change', function(e){
   var t = e.target;
-  if(t.name==='feeMode'){ S.feeMode = t.value; leaveShared(); save(); renderReceipt(); }
-  if(t.id==='evType' || t.id==='cur'){ S[t.id] = t.value; save(); renderAll(); }
+  if(t.name==='feeMode'){ S.feeMode = t.value; leaveShared(); save(); renderReceipt(); uCheck(); }
+  if(t.id==='evType' || t.id==='cur'){ S[t.id] = t.value; save(); renderAll(); uCheck(); }
   if(t.id==='restoreIn' && t.files && t.files[0]){
     var fr = new FileReader();
     fr.onload = function(){ try{ var o = JSON.parse(fr.result); if(o && Array.isArray(o.log)){
       var ids = {}; o.log.forEach(function(x){ if(x && x.id) ids[x.id] = JSON.stringify(x); });
       var lost = getLog().filter(function(x){ return ids[x.id] !== JSON.stringify(x); });
       if(lost.length && !confirm('Restore this backup? It replaces your whole event log. ' + lost.length + ' event' + (lost.length === 1 ? '' : 's') + ' here ' + (lost.length === 1 ? 'is' : 'are') + ' not in the backup, or different there, and will be lost: ' + lost.slice(0, 5).map(function(x){ return x.name || 'Untitled event'; }).join(', ') + (lost.length > 5 ? ' …' : '') + '.')){ t.value = ''; note('Nothing was changed.'); return; }
-      setLog(o.log); renderAll(); note('Backup restored: '+getLog().length+' events.'); } else note('That file isn’t a Booking Check backup.'); }catch(err){ note('That file isn’t a Booking Check backup.'); } };
+      setLog(o.log); renderAll(); uCheck(true); note('Backup restored: '+getLog().length+' events.'); } else note('That file isn’t a Booking Check backup.'); }catch(err){ note('That file isn’t a Booking Check backup.'); } };
     fr.readAsText(t.files[0]);
   }
 });
@@ -739,9 +779,9 @@ document.addEventListener('click', function(e){
   var b = e.target.closest('button'); if(!b) return;
   var d = b.dataset;
   if(b.id==='btnSave') return saveToLog();
-  if(b.id==='btnShare'){ if(!LAST){ note('Fill in your numbers first.'); return; } track('share'); return copy(shareLink(), 'Link copied. Whoever opens it sees these numbers; their own saved numbers stay safe.'); }
-  if(b.id==='btnCounter'){ var tx = counterText(LAST, S.evName.trim()); if(!tx){ note('Fill in your numbers first.'); return; } track('counter'); return copy(tx, 'Message copied. Read it over, then paste it into your reply to the organizer.'); }
-  if(b.id==='btnPrint'){ track('print'); window.print(); return; }
+  if(b.id==='btnShare'){ if(!LAST){ note('Fill in your numbers first.'); return; } track('share'); uExport(); return copy(shareLink(), 'Link copied. Whoever opens it sees these numbers; their own saved numbers stay safe.'); }
+  if(b.id==='btnCounter'){ var tx = counterText(LAST, S.evName.trim()); if(!tx){ note('Fill in your numbers first.'); return; } track('counter'); uExport(); return copy(tx, 'Message copied. Read it over, then paste it into your reply to the organizer.'); }
+  if(b.id==='btnPrint'){ track('print'); uExport(); window.print(); return; }
   if(b.id==='btnExample'){ if(!okToReplace('Load the example?')) return; S = Object.assign({}, DEFAULTS, EXAMPLE, {cur:S.cur}); EX = true; leaveShared(); save(); toForm(); renderAll(); note('Example loaded. Change any number to make it yours.'); return; }
   if(b.id==='btnClearEx' || b.id==='btnReset'){
     var keep = {};
@@ -778,8 +818,8 @@ document.addEventListener('click', function(e){
     }, function(){ $('proNote').textContent = 'Couldn’t reach the check. Check your connection and try again.'; });
     return;
   }
-  if(b.id==='btnCsv'){ download('event-log.csv', csv(), 'text/csv'); return; }
-  if(b.id==='btnBackup'){ download('booking-check-backup.json', JSON.stringify({app:'booking-check', v:2, log:getLog()}), 'application/json'); return; }
+  if(b.id==='btnCsv'){ uExport(true); download('event-log.csv', csv(), 'text/csv'); return; }
+  if(b.id==='btnBackup'){ uExport(true); download('booking-check-backup.json', JSON.stringify({app:'booking-check', v:2, log:getLog()}), 'application/json'); return; }
   if(d.act){
     var log = getLog(), e2 = log.filter(function(x){ return x.id===d.act; })[0]; if(!e2) return;
     var sv = $('as_'+d.act).value;
@@ -861,6 +901,7 @@ function tabSync(o){
 
 /* ---------- start ---------- */
 load();
+(function(){ var n = 0, own = false; try{ n = getLog().length; own = uOwnPlan() || n > 0; }catch(e){} uDay(own, true); if(n > 0) uSize(n); })();   // u-return, and the band of a log saved before this visit
 var shared = readHash();
 if(shared){
   lsSet(MINE, {s:S, ex:EX});
@@ -879,6 +920,7 @@ SYNC = tabSync({key: KEY, also: [LOGKEY, PROKEY], keep: '#proEmail,[id^="as_"],[
 }});
 try{ var seenPro = false; new IntersectionObserver(function(es){ es.forEach(function(x){ if(x.isIntersecting && !seenPro && !isPro()){ seenPro = true; track('pro-view'); } }); }).observe($('proSec')); }catch(e){}
 if(SRC) track('via-' + SRC, 0, true);
+if(U_TEST && new URLSearchParams(location.search).get('fire') === 'all') U_ALL.forEach(function(n){ track(n + '.' + SRC, 0, true); });   // live check of the u-* events only
 if(GC_CODE){ var gs = document.createElement('script'); gs.async = true; gs.src = '//gc.zgo.at/count.js'; gs.setAttribute('data-goatcounter', 'https://'+GC_CODE+'.goatcounter.com/count'); document.head.appendChild(gs); }
 
 window.__bc = {normP:normP, costsAt:costsAt, breakEven:breakEven, analyze:analyze, maxFor:maxFor, realityFactor:realityFactor, asks:asks, counterText:counterText, setCur:function(c){ CUR=c; }};
