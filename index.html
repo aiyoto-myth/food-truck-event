@@ -290,7 +290,7 @@ footer{max-width:1180px;margin:0 auto;padding:10px 16px 30px;font-size:15px}
 </section>
 
 <footer>
-  <p><b>Booking Check.</b> Everything you type stays in this browser; nothing is uploaded. Pro is sold through Whop. Made by Sam at <a href="https://samsbench.com/?via=bc-footer">samsbench.com</a>.</p>
+  <p><b>Booking Check.</b> Everything you type stays in this browser; nothing is uploaded. Pro is sold through Whop: first month free, then $5 a month, cancel any time. Made by Sam at <a href="https://samsbench.com/?via=bc-footer">samsbench.com</a>.</p>
 <p class="sb-contact" style="margin:10px 0 0;font-size:14px">Questions or refunds: <a href="mailto:sam@samsbench.com">sam@samsbench.com</a> · <a href="https://samsbench.com/privacy/">Privacy</a> · <a href="https://samsbench.com/terms/">Terms</a> · <a href="https://samsbench.com/refund/">Refunds (30 days)</a></p></footer>
 
 <div class="bar" id="bar"></div>
@@ -303,11 +303,11 @@ footer{max-width:1180px;margin:0 auto;padding:10px 16px 30px;font-size:15px}
 /* ---------- config ---------- */
 var SITE = 'https://samsbench.com/food-truck-event/';
 var APP_KEY = 'booking-check';
-var CHECKOUT = 'https://whop.com/checkout/plan_wQ2iQmNwbeY3O';   // $3 one-time; with ?a=<affiliate> (returns via the product redirect)
-var CHECKOUT_HOME = 'https://whop.com/checkout/ch_felF8KFw7O4oVV1/';   // same plan, returns to samsbench.com/food-truck-event/?bought=1 (11-24)
+var CHECKOUT = 'https://whop.com/checkout/plan_bt0BBvxk3w6I0';   // 12-16 user: first month free, then $5 / month (was $3 plan_wQ2iQmNwbeY3O; its buyers stay Pro); with ?a=<affiliate> (returns via the product redirect)
+var CHECKOUT_HOME = 'https://whop.com/checkout/ch_yXSZSVOSg9v3nIe/';   // same plan, returns to samsbench.com/food-truck-event/?bought=1 (12-17)
 var WHOP_PAGE = 'https://whop.com/booking-check-pro/';
 var VERIFY = 'https://app-bizz-api.whop.site/api/verify';
-var PRICE = '$3';
+var PRICE = '$5';   // a month, after a free first month
 var FREE_LOG = 3;
 // SHA-256 of gift codes we hand out (codes themselves are not in this file)
 /* 11-25 (attack fix #6, user approved): gift codes are checked by app-bizz-api; their fingerprints are no longer in this
@@ -546,6 +546,17 @@ function toForm(){
 /* ---------- Pro (Whop; unlock with the purchase email) ---------- */
 var PRO = lsGet(PROKEY, null); if(!PRO || typeof PRO!=='object') PRO = {email:''};
 function isPro(){ return !!(PRO.email || PRO.gift); }
+/* 12-17: Pro is now monthly, so an email unlock is re-checked once a week; a cancelled or lapsed plan stops being Pro.
+   A failed check (offline, server down) keeps Pro. Gift codes are not re-checked here. Old one-time buyers stay valid on the server. */
+function recheckPro(){
+  if(!PRO.email || Date.now() - (+PRO.checked || 0) < 7 * 864e5) return;
+  try{ fetch(VERIFY, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({app:APP_KEY, email:PRO.email})})
+    .then(function(r){ return r.ok ? r.json() : null; }).then(function(j){
+      if(!j || !j.ok) return;
+      if(j.valid){ PRO.checked = Date.now(); lsSet(PROKEY, PRO); }
+      else { PRO = {email:''}; try{ localStorage.removeItem(PROKEY); }catch(e){} track('pro-lapsed'); renderAll(); }
+    }).catch(function(){}); }catch(e){}
+}
 function sha256hex(str){ return crypto.subtle.digest('SHA-256', new TextEncoder().encode(str)).then(function(b){ return Array.prototype.map.call(new Uint8Array(b), function(x){ return ('0'+x.toString(16)).slice(-2); }).join(''); }); }
 function affCode(){
   var a = '';
@@ -700,8 +711,8 @@ function renderPro(){
     h = '<div><h2>Pro: the whole season</h2>'
       + '<p>The calculator stays free. Pro is for trucks that book events every week.</p>'
       + '<ul><li><b>Unlimited event log</b> (free keeps '+FREE_LOG+')</li><li><b>Your reality check:</b> new estimates adjusted by how your past guesses really turned out</li><li><b>Which kinds of events</b> pay you best per hour</li><li><b>CSV</b> for your bookkeeper, and a <b>backup</b> to move to a new phone</li></ul></div>'
-      + '<div><div class="price">'+PRICE+'</div><p style="margin:4px 0 12px">once. No subscription. Paid through Whop.</p>'
-      + '<p><a class="btn primary" href="'+esc(buyUrl())+'" target="_blank" rel="noopener" data-buy="1">Get Pro for '+PRICE+'</a></p>'
+      + '<div><div class="price">'+PRICE+'<span style="font-size:20px"> a month</span></div><p style="margin:4px 0 12px">First month free, then '+PRICE+' a month. Cancel any time. Paid through Whop.</p>'
+      + '<p><a class="btn primary" href="'+esc(buyUrl())+'" target="_blank" rel="noopener" data-buy="1">Try Pro free for a month</a></p>'
       + (bought ? '<p><b>Thanks for buying!</b> Enter the email you paid with to unlock.</p>' : '')
       + '<label for="proEmail" style="margin-top:14px">Already bought? Enter the email you paid with, or a gift code</label>'
       + '<div class="row"><input type="text" id="proEmail" autocomplete="email" autocapitalize="off" spellcheck="false" style="flex:1 1 200px"><button type="button" id="btnUnlock">Unlock</button></div>'
@@ -730,7 +741,7 @@ function saveToLog(){
   if(!LAST || !LAST.verdict){ note('Fill in a normal day’s orders and your average order first.'); return; }
   if(EX){ note('These are example numbers. Put in your own before saving.'); return; }
   var log = getLog();
-  if(!isPro() && log.length >= FREE_LOG){ note('The free log holds '+FREE_LOG+' events. Delete one, or get Pro ('+PRICE+') for an unlimited log.'); track('log-limit'); uOnce('u-wall'); $('proSec').scrollIntoView({behavior:'smooth'}); return; }
+  if(!isPro() && log.length >= FREE_LOG){ note('The free log holds '+FREE_LOG+' events. Delete one, or get Pro (first month free, then '+PRICE+' a month) for an unlimited log.'); track('log-limit'); uOnce('u-wall'); $('proSec').scrollIntoView({behavior:'smooth'}); return; }
   var snap = {}; Object.keys(DEFAULTS).forEach(function(k){ snap[k] = S[k]; });
   log.push({id:'e'+Date.now().toString(36), name:S.evName, date:S.evDate, type:S.evType, s:snap, p:Object.assign({}, LAST.p), expSales:LAST.expSales, expProfit:LAST.at.mid.profit, verdict:LAST.verdict, actual:null, saved:new Date().toISOString().slice(0,10)});
   if(!setLog(log)){ note('Couldn’t save: this browser blocks storage (private mode?).'); return; }
@@ -812,7 +823,7 @@ document.addEventListener('click', function(e){
     if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){ $('proEmail').focus(); $('proNote').textContent = 'Enter the email you used on Whop, or your gift code.'; return; }
     $('proNote').textContent = 'Checking…';
     verifyEmail(em).then(function(j){
-      if(j && j.ok && j.valid){ PRO = {email:em}; lsSet(PROKEY, PRO); track('pro-unlocked'); renderAll(); say('Pro unlocked'); }
+      if(j && j.ok && j.valid){ PRO = {email:em, checked:Date.now()}; lsSet(PROKEY, PRO); track('pro-unlocked'); renderAll(); say('Pro unlocked'); }
       else if(j && j.ok) $('proNote').textContent = 'No purchase found for that email. Use the email from your Whop receipt.';
       else $('proNote').textContent = 'Couldn’t check right now. Please try again in a minute.';
     }, function(){ $('proNote').textContent = 'Couldn’t reach the check. Check your connection and try again.'; });
@@ -913,6 +924,7 @@ if(shared){
 }
 affCode();
 toForm(); renderAll();
+recheckPro();
 SYNC = tabSync({key: KEY, also: [LOGKEY, PROKEY], keep: '#proEmail,[id^="as_"],[id^="ah_"],[id^="ax_"],[id^="aw_"],[id^="an_"]', take: function(){
   PRO = lsGet(PROKEY, null); if(!PRO || typeof PRO !== 'object') PRO = {email:''};
   if(!SHARED){ S = Object.assign({}, DEFAULTS); EX = false; load(); toForm(); }   // someone else's shared numbers stay up
