@@ -193,7 +193,7 @@ footer{max-width:1180px;margin:0 auto;padding:10px 16px 30px;font-size:15px}
 <div class="wrap">
 <div class="formcol">
   <div class="notice" id="sharedNote" hidden></div>
-  <div class="notice" id="exampleNote" hidden><span>Showing <b>realistic sample numbers</b> (Riverside Summer Fest). Edit any field to make it yours.</span><button type="button" class="small" id="btnClearEx">Clear sample / start mine</button></div>
+  <div class="notice" id="exampleNote" hidden><span>Showing <b>realistic sample numbers</b> (Riverside Summer Fest). Edit orders, average order, or fee to make it yours.</span><button type="button" class="small" id="btnClearEx">Clear sample / start mine</button></div>
   <div class="quickstart" id="quickBar"><span>Want to see a full breakdown first?</span><button type="button" class="primary small" data-load-example="1">Load realistic sample</button></div>
 
   <fieldset>
@@ -526,7 +526,7 @@ function analyze(raw){
 function asks(r){
   var p = r.p, cur = r.at.mid.fee, out = [];
   if(!(r.expSales>0)) return out;
-  var flatCap = CUR==='$' ? 300*p.days : (p.feeFlat>0 ? p.feeFlat*0.8 : null);
+  var flatCap = CUR==='$' ? 300*p.days : (p.feeFlat>0 ? p.feeFlat*0.8 : r.maxFlatOnly);
   if(r.maxFlatOnly!=null && flatCap!=null){
     var af = Math.floor(Math.min(r.maxFlatOnly*0.8, flatCap)/5)*5;   // 80% of the limit: never give away your walk-away number
     if(af>=25 && af < cur*0.95) out.push({kind:'flat', v:af, text:'a flat fee of '+money(af)+' with no commission'});
@@ -595,7 +595,11 @@ function affCode(){
 }
 function buyUrl(){ var a = affCode(); return a ? CHECKOUT + '?a=' + encodeURIComponent(a) : CHECKOUT_HOME; }
 function verifyEmail(email){
-  return fetch(VERIFY, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({app:APP_KEY, email:email})}).then(function(r){ return r.json(); });
+  return fetch(VERIFY, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({app:APP_KEY, email:email})}).then(function(r){
+    if(r.status===429){ var er = new Error('rate'); er.rate = true; throw er; }
+    if(!r.ok) throw new Error('http '+r.status);
+    return r.json();
+  });
 }
 
 /* ---------- log ---------- */
@@ -864,34 +868,37 @@ document.addEventListener('click', function(e){
   }
   if(b.id==='btnMine'){ SHARED = false; S = Object.assign({}, DEFAULTS); EX = false; load(); save(); toForm(); renderAll(); $('sharedNote').hidden = true; note('Back to your own numbers.'); return; }
   if(b.id==='btnHelper'){
-    var att = num(S.att), v = Math.max(1, Math.round(num(S.vendors))||1), bp = num(S.buyPct);
+    var att = num(S.att), vRaw = has(S.vendors) && num(S.vendors) > 0, v = Math.max(1, Math.round(num(S.vendors))||1), bp = num(S.buyPct);
     if(!att){ note('Put in the people per day first.'); $('att').focus(); return; }
     var mid = Math.round(att * bp/100 / v);
     if(!STARTED){ STARTED = true; track('tool-start'); }
     EX = false; $('exampleNote').hidden = true;
     S.oMid = String(mid); S.oSlow = String(Math.round(mid*0.6)); S.oBusy = String(Math.round(mid*1.4));
     leaveShared(); save(); toForm(); renderReceipt(); uCheck();
-    note(mid>0 ? 'Orders filled in: '+S.oSlow+' / '+S.oMid+' / '+S.oBusy+' a day.' : 'Estimated 0 orders/day — check attendance, % who buy, and vendor count.'); return;
+    note(mid>0 ? 'Orders filled in: '+S.oSlow+' / '+S.oMid+' / '+S.oBusy+' a day'+(vRaw?'':' (assuming 1 food vendor)')+'.' : 'Estimated 0 orders/day — check attendance, % who buy, and vendor count.'); return;
   }
   if(b.id==='btnUnlock'){
+    if(b.disabled) return;
     var em = ($('proEmail').value||'').trim().toLowerCase();
     if(em && em.indexOf('@')<0){
       var code = em.toUpperCase().replace(/\s+/g,'');
       if(!window.crypto || !crypto.subtle){ $('proNote').textContent = 'This browser can\u2019t check codes. Try another browser.'; return; }
-      $('proNote').textContent = 'Checking…';
+      b.disabled = true; $('proNote').textContent = 'Checking…';
       sha256hex(code).then(function(hx){ return giftAsk(hx).then(function(){ return hx; }); }).then(function(hx){
+        b.disabled = false;
         if(GIFT.indexOf(hx)>=0){ PRO = {email:'', gift:hx.slice(0,12)}; lsSet(PROKEY, PRO); track('pro-gift'); renderAll(); say('Pro unlocked'); }
         else $('proNote').textContent = 'That code didn\u2019t work. Check it against your email, letter for letter.';
-      }).catch(function(){ $('proNote').textContent = 'Couldn\u2019t check the code right now. That says nothing about your code: try again in a few minutes.'; });
+      }).catch(function(){ b.disabled = false; $('proNote').textContent = 'Couldn\u2019t check the code right now. That says nothing about your code: try again in a few minutes.'; });
       return;
     }
     if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){ $('proEmail').focus(); $('proNote').textContent = 'Enter the email you used on Whop, or your gift code.'; return; }
-    $('proNote').textContent = 'Checking…';
+    b.disabled = true; $('proNote').textContent = 'Checking…';
     verifyEmail(em).then(function(j){
+      b.disabled = false;
       if(j && j.ok && j.valid){ PRO = {email:em, checked:Date.now()}; lsSet(PROKEY, PRO); track('pro-unlocked'); renderAll(); say('Pro unlocked'); }
       else if(j && j.ok) $('proNote').textContent = 'No purchase found for that email. Use the email from your Whop receipt.';
       else $('proNote').textContent = 'Couldn’t check right now. Please try again in a minute.';
-    }, function(){ $('proNote').textContent = 'Couldn’t reach the check. Check your connection and try again.'; });
+    }, function(err){ b.disabled = false; $('proNote').textContent = (err && err.rate) ? 'Too many checks right now. Wait a minute and try again.' : 'Couldn’t reach the check. Check your connection and try again.'; });
     return;
   }
   if(b.id==='btnCsv'){ uExport(true); download('event-log.csv', csv(), 'text/csv;charset=utf-8'); return; }
