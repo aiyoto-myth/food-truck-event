@@ -13,25 +13,27 @@
 <meta property="og:url" content="https://samsbench.com/food-truck-event/">
 <meta property="og:image" content="https://samsbench.com/food-truck-event/og.png">
 <meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231d1a16'/%3E%3Cpath d='M16 12h32v40l-5-4-5 4-6-4-6 4-5-4-5 4z' fill='%23fffdf8'/%3E%3Cpath d='M23 26l6 6 12-13' fill='none' stroke='%23c8361b' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Crect x='22' y='39' width='20' height='4' rx='2' fill='%23f2b705'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
 <style>
 :root{
   --bg:#ece3d3; --panel:#fbf8f2; --ink:#1d1a16; --ink2:#4a443b; --line:#cfc4b0;
-  --ketchup:#c8361b; --ketchup-ink:#fff; --mustard:#f2b705;
+  --ketchup:#c8361b; --ketchup-ink:#fff; --link:#c8361b; --mustard:#f2b705;
   --paper:#fffdf8; --paper-ink:#1d1a16; --paper-line:#bdb3a1;
   --go:#2f6b2f; --mid:#9a5b00; --no:#b3261e; --focus:#2457c5;
   --display:"Bricolage Grotesque",system-ui,sans-serif; --mono:"JetBrains Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
 }
 @media (prefers-color-scheme: dark){
-  :root:not([data-theme="light"]){ --bg:#171512; --panel:#22201c; --ink:#f1ece3; --ink2:#cfc7ba; --line:#3d3830; --focus:#8fb0ff; }
+  :root:not([data-theme="light"]){ --bg:#171512; --panel:#22201c; --ink:#f1ece3; --ink2:#cfc7ba; --line:#3d3830; --link:#f28b73; --focus:#8fb0ff; }
 }
-:root[data-theme="dark"]{ --bg:#171512; --panel:#22201c; --ink:#f1ece3; --ink2:#cfc7ba; --line:#3d3830; --focus:#8fb0ff; }
+:root[data-theme="dark"]{ --bg:#171512; --panel:#22201c; --ink:#f1ece3; --ink2:#cfc7ba; --line:#3d3830; --link:#f28b73; --focus:#8fb0ff; }
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-a{color:var(--ketchup)}
+a{color:var(--link)}
+.receipt a,.ticket a{color:var(--ketchup)}
 :focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 .sr{position:absolute;left:-9999px}
 
@@ -52,6 +54,13 @@ a{color:var(--ketchup)}
 .notice{background:var(--mustard);color:#1d1a16;border-radius:10px;padding:10px 14px;margin:0 0 14px;font-size:16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .notice button{margin-left:auto;border-color:#1d1a16;color:#1d1a16}
 .notice[hidden]{display:none}
+.quickstart{background:var(--panel);border:1.5px solid var(--line);border-radius:12px;padding:10px 14px;margin:0 0 14px;font-size:15.5px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.quickstart[hidden]{display:none}
+.counter-preview{margin-top:12px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+.counter-preview[hidden]{display:none}
+.counter-preview summary{cursor:pointer;font-weight:600;font-size:15px;min-height:36px;display:flex;align-items:center}
+.counter-preview pre{margin:8px 0 4px;white-space:pre-wrap;word-break:break-word;font:14.5px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--paper);color:var(--paper-ink);padding:10px 12px;border-radius:8px;border:1px dashed var(--paper-line)}
+.pro .free-note{font-size:14.5px;opacity:.92;margin:10px 0 0;padding-top:10px;border-top:1px dashed rgba(236,227,211,.3)}
 fieldset{margin:0 0 16px;padding:16px;background:var(--panel);border-radius:14px;border:1px solid var(--line);min-width:0}
 legend{float:left;width:100%;padding:0;margin:0 0 10px;font-family:var(--display);font-weight:800;font-size:22px;display:flex;gap:10px;align-items:baseline}
 legend b{font-family:var(--mono);font-size:14px;background:var(--ink);color:var(--panel);border-radius:6px;padding:2px 7px}
@@ -156,8 +165,8 @@ section.band > h2{font-family:var(--display);font-weight:800;font-size:28px;marg
 footer{max-width:1180px;margin:0 auto;padding:10px 16px 30px;font-size:15px}
 
 @media print{
-  .top,.formcol,.bar,section.band,footer,.actions,.actnote{display:none!important}
-  body{background:#fff;padding:0} .wrap{display:block;padding:0} .rail{position:static} .receipt{filter:none;-webkit-mask:none;mask:none;max-width:460px;margin:0 auto}
+  .top,.formcol,.bar,section.band,footer,.actions,.actnote,.counter-preview{display:none!important}
+  body{background:#fff;padding:0} .wrap{display:block;padding:0} .rail{position:static} .receipt{filter:none;-webkit-mask:none;mask:none;max-width:460px;margin:0 auto;border:1px solid #bdb3a1;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
 </style>
 </head>
@@ -173,7 +182,8 @@ footer{max-width:1180px;margin:0 auto;padding:10px 16px 30px;font-size:15px}
 <div class="wrap">
 <div class="formcol">
   <div class="notice" id="sharedNote" hidden></div>
-  <div class="notice" id="exampleNote" hidden><span>These are <b>example numbers</b>. Put in your own before you trust the answer.</span><button type="button" class="small" id="btnClearEx">Clear example</button></div>
+  <div class="notice" id="exampleNote" hidden><span>Showing <b>realistic sample numbers</b> (Riverside Summer Fest). Edit any field to make it yours.</span><button type="button" class="small" id="btnClearEx">Clear sample / start mine</button></div>
+  <div class="quickstart" id="quickBar"><span>Want to see a full breakdown first?</span><button type="button" class="primary small" data-load-example="1">Load realistic sample</button></div>
 
   <fieldset>
     <legend><b>1</b> The event</legend>
@@ -243,7 +253,7 @@ footer{max-width:1180px;margin:0 auto;padding:10px 16px 30px;font-size:15px}
     </div>
     <p class="hint">You prep for a normal day, so a slow day leaves food unsold. "Unsold prep you throw out" is the share you can't sell later.</p>
   </fieldset>
-  <div class="row"><button type="button" id="btnExample">Try example numbers</button><button type="button" id="btnReset">Start a new event</button></div>
+  <div class="row"><button type="button" id="btnExample">Load realistic sample</button><button type="button" id="btnReset">Start a new event</button></div>
 </div>
 
 <aside class="rail" id="result" aria-labelledby="rcptTitle">
@@ -254,6 +264,10 @@ footer{max-width:1180px;margin:0 auto;padding:10px 16px 30px;font-size:15px}
     <button type="button" id="btnShare">Copy a link</button>
     <button type="button" id="btnPrint" class="wide">Print the receipt</button>
   </div>
+  <details class="counter-preview" id="counterBox" hidden>
+    <summary>Preview counter-offer message</summary>
+    <pre id="counterOut"></pre>
+  </details>
   <p class="actnote" id="actNote" aria-live="polite"></p>
 </aside>
 </div>
@@ -290,8 +304,8 @@ footer{max-width:1180px;margin:0 auto;padding:10px 16px 30px;font-size:15px}
 </section>
 
 <footer>
-  <p><b>Booking Check.</b> Everything you type stays in this browser; nothing is uploaded. Pro is sold through Whop: first month free, then $5 a month, cancel any time. Made by Sam at <a href="https://samsbench.com/?via=bc-footer">samsbench.com</a>.</p>
-<p class="sb-contact" style="margin:10px 0 0;font-size:14px">Questions or refunds: <a href="mailto:sam@samsbench.com">sam@samsbench.com</a> · <a href="https://samsbench.com/privacy/">Privacy</a> · <a href="https://samsbench.com/terms/">Terms</a> · <a href="https://samsbench.com/refund/">Refunds (30 days)</a></p></footer>
+  <p><b>Booking Check.</b> Everything you type stays in this browser; nothing is uploaded. Pro is sold through Whop: first month free, then $5 a month, cancel any time. <a href="https://samsbench.com/?via=bc-footer">All tools at samsbench.com</a>.</p>
+<p class="sb-contact" style="margin:10px 0 0;font-size:14px">Questions or refunds: <a href="mailto:sam@samsbench.com">sam@samsbench.com</a> · <a href="https://samsbench.com/privacy/">Privacy</a> · <a href="https://samsbench.com/terms/">Terms</a> · <a href="https://samsbench.com/refund/">30-day Refunds</a></p></footer>
 
 <div class="bar" id="bar"></div>
 <div class="sr" id="live" aria-live="polite"></div>
@@ -449,7 +463,7 @@ function analyze(raw){
   r.ownerHours = (p.hrsOpen + p.hrsExtra) * p.days;
   r.cap = p.perHour > 0 ? p.perHour * p.hrsOpen : null;
   r.orders = {slow:capOrders(p,slowN), mid:capOrders(p,p.oMid), busy:capOrders(p,busyN)};
-  r.capped = r.cap!=null && (busyN>r.cap || p.oMid>r.cap);
+  r.capped = r.cap!=null && (slowN>r.cap || p.oMid>r.cap || busyN>r.cap);
   r.at = {};
   ['slow','mid','busy'].forEach(function(k){ r.at[k] = costsAt(p, r.orders[k] * p.ticket * p.days); });
   r.expSales = r.at.mid.sales;
@@ -541,7 +555,9 @@ function toForm(){
   FIELDS.forEach(function(f){ var el = $(f); if(el) el.value = S[f]==null ? '' : S[f]; });
   document.querySelectorAll('input[name=feeMode]').forEach(function(r){ r.checked = (r.value===S.feeMode); });
   $('exampleNote').hidden = !EX;
+  syncQuickBar();
 }
+function syncQuickBar(){ var qb = $('quickBar'); if(qb) qb.hidden = EX || SHARED || ready(); }
 
 /* ---------- Pro (Whop; unlock with the purchase email) ---------- */
 var PRO = lsGet(PROKEY, null); if(!PRO || typeof PRO!=='object') PRO = {email:''};
@@ -598,7 +614,7 @@ function shareLink(){
   return SITE + (aff ? '?a=' + encodeURIComponent(aff) : '') + '#p=' + b64u(new TextEncoder().encode(JSON.stringify(o)));
 }
 function readHash(){
-  try{ var h = location.hash; if(h.indexOf('#p=')===0){ var o = JSON.parse(new TextDecoder().decode(unb64u(h.slice(3)))); if(o && typeof o==='object') return o; } }catch(e){}
+  try{ var h = location.hash; if(h.indexOf('#p=')===0){ var o = JSON.parse(new TextDecoder().decode(unb64u(h.slice(3)))); if(o && typeof o==='object'){ var clean = {}; Object.keys(DEFAULTS).forEach(function(k){ if(Object.prototype.hasOwnProperty.call(o, k) && (typeof o[k]==='string' || typeof o[k]==='number')) clean[k] = String(o[k]); }); return clean; } } }catch(e){}
   return null;
 }
 function copy(text, okMsg){
@@ -617,14 +633,22 @@ var LAST = null;
 function ln(label, value, cls){ return '<div class="ln'+(cls?' '+cls:'')+'"><span>'+label+'</span><span class="dots"></span><span>'+value+'</span></div>'; }
 function renderReceipt(){
   CUR = ['$','C$','A$','£','€'].indexOf(S.cur)>=0 ? S.cur : '$';
+  syncQuickBar();
   var dd = Math.max(1, Math.round(num(S.days)||1));
   var h = '<h2 id="rcptTitle">BOOKING CHECK</h2><div class="meta">'+esc(S.evName||'Your event')+(S.evDate?'<br>'+esc(S.evDate):'')+(dd>1?' · '+dd+' days':'')+'</div><hr class="rule">';
   if(!ready()){
     LAST = null;
-    h += '<div class="stampwrap"><div class="stamp wait">waiting for orders</div></div><p class="why">Fill in a <b>normal day’s orders</b> and your <b>average order</b>, or try the example numbers.</p><div class="tear">the receipt prints as you type</div>';
-    $('receipt').innerHTML = h; renderBar(null); return;
+    h += '<div class="stampwrap"><div class="stamp wait">waiting for orders</div></div><p class="why">Fill in a <b>normal day’s orders</b> and your <b>average order</b>, or load a sample event to see how it works.</p><p style="text-align:center;margin:12px 0 4px"><button type="button" class="primary small" data-load-example="1">Load realistic sample</button></p><div class="tear">the receipt prints as you type</div>';
+    $('receipt').innerHTML = h; $('counterBox').hidden = true; renderBar(null); return;
   }
-  var r = analyze(plan()); LAST = r; var p = r.p, a = r.at.mid;
+  var r = analyze(plan());
+  if(!r.verdict){
+    LAST = null;
+    var zeroCap = r.cap === 0 && r.p.perHour > 0 && r.p.hrsOpen === 0;
+    h += '<div class="stampwrap"><div class="stamp wait">'+(zeroCap?'0 serving hours':'waiting for orders')+'</div></div><p class="why">'+(zeroCap ? 'Your window limit is set, and <b>Hours serving</b> is 0 — enter how many hours you serve per day to calculate.' : 'Enter expected orders and average order above 0 to see the receipt.')+'</p><div class="tear">the receipt prints as you type</div>';
+    $('receipt').innerHTML = h; $('counterBox').hidden = true; renderBar(null); return;
+  }
+  LAST = r; var p = r.p, a = r.at.mid;
   var V = {go:['Go','The numbers work.'], mid:['Negotiate','It can work, but it’s tight. Ask for better terms.'], no:['Pass','At these terms it’s more likely to cost you than pay you.']}[r.verdict];
   h += '<div class="sub">NORMAL EVENT · '+Math.round(r.orders.mid)+' ORDERS/DAY × '+money(p.ticket)+(p.days>1?' × '+p.days+' DAYS':'')+'</div>';
   h += ln('Sales', money(a.sales));
@@ -653,40 +677,47 @@ function renderReceipt(){
     h += '<p class="why" style="text-align:left;font-size:14px">Each keeps you at break-even on a slow event (60% of normal). The counter-offer asks for less.</p>';
   }
   if(!isPro()) h += '<div class="tear">Booking Check · free at samsbench.com/food-truck-event</div>';
-  $('receipt').innerHTML = h; renderBar(r);
+  $('receipt').innerHTML = h;
+  var ct = counterText(r, S.evName.trim());
+  $('counterOut').textContent = ct;
+  $('counterBox').hidden = !ct;
+  renderBar(r);
 }
 function renderBar(r){
   var b = $('bar');
-  if(!r){ b.innerHTML = '<span class="v">?</span><span class="k">Fill in your orders to get an answer</span><a href="#result">Receipt ↓</a>'; return; }
+  if(!r || !r.verdict){ b.innerHTML = '<span class="v">?</span><span class="k">Fill in your orders to get an answer</span><a href="#result">Receipt ↓</a>'; return; }
   var V = {go:'Go', mid:'Negotiate', no:'Pass'}[r.verdict];
   b.innerHTML = '<span class="v '+r.verdict+'">'+V+'</span><span class="k">You keep <b>'+money(r.at.mid.profit)+'</b>'+(r.perHour!=null?'<br>'+money(r.perHour)+' an hour':'')+'</span><a href="#result">Receipt ↓</a>';
 }
 
+var EDIT_ACT = {};
 function renderLog(){
   var log = getLog(), h = '';
   if(!log.length){ $('logBody').innerHTML = '<p><b>Nothing saved yet.</b> Press <b>Save to my event log</b> under the receipt.</p>'; return; }
   var rows = log.map(function(e){ return {e:e, a:actualOf(e)}; });
-  var done = rows.filter(function(x){ return x.a; }).sort(function(x,y){ return (y.a.perHour==null?-1e9:y.a.perHour) - (x.a.perHour==null?-1e9:x.a.perHour); });
-  var todo = rows.filter(function(x){ return !x.a; });
+  var done = rows.filter(function(x){ return x.a && !EDIT_ACT[x.e.id]; }).sort(function(x,y){ return (y.a.perHour==null?-1e9:y.a.perHour) - (x.a.perHour==null?-1e9:x.a.perHour); });
+  var todo = rows.filter(function(x){ return !x.a || EDIT_ACT[x.e.id]; });
+  var weathers = ['Nice','Hot','Cold','Rain','Wind'];
   h += '<div class="tickets">';
   h += todo.map(function(x){
-    var e = x.e, id = esc(e.id), p = normP(e.p);
-    return '<div class="ticket"><h3>'+esc(e.name||'Untitled event')+'</h3><p class="when">'+esc(TYPE_NAME[e.type]||'')+(e.date?' · '+esc(e.date):'')+' · PLANNED</p>'
+    var e = x.e, id = esc(e.id), p = normP(e.p), act = e.actual || {};
+    var hrsVal = has(act.hours) ? act.hours : p.hrsOpen;
+    return '<div class="ticket"><h3>'+esc(e.name||'Untitled event')+'</h3><p class="when">'+esc(TYPE_NAME[e.type]||'')+(e.date?' · '+esc(e.date):'')+' · '+(EDIT_ACT[e.id]?'EDITING RESULT':'PLANNED')+'</p>'
       + ln('Expected sales', money(num(e.expSales))) + ln('Expected to keep', money(num(e.expProfit)))
       + '<div class="grid" style="margin-top:10px">'
-      + '<div><label for="as_'+id+'">Real sales</label><input type="number" inputmode="decimal" id="as_'+id+'"></div>'
-      + '<div><label for="ah_'+id+'">Hours served/day</label><input type="number" inputmode="decimal" id="ah_'+id+'" value="'+esc(p.hrsOpen)+'"></div>'
-      + '<div><label for="ax_'+id+'">Surprise costs</label><input type="number" inputmode="decimal" id="ax_'+id+'" placeholder="0"></div>'
-      + '<div><label for="aw_'+id+'">Weather</label><select id="aw_'+id+'"><option value="">—</option><option>Nice</option><option>Hot</option><option>Cold</option><option>Rain</option><option>Wind</option></select></div>'
-      + '<div class="span2"><label for="an_'+id+'">Note for next time</label><input type="text" id="an_'+id+'" placeholder="e.g. parked far from the gate"></div>'
-      + '</div><div class="row"><button type="button" class="primary small" data-act="'+id+'">Save result</button><button type="button" class="small" data-open="'+id+'">Open</button><button type="button" class="small" data-del="'+id+'">Delete</button></div></div>';
+      + '<div><label for="as_'+id+'">Real sales</label><input type="number" inputmode="decimal" min="0" step="1" id="as_'+id+'" value="'+esc(act.sales==null?'':act.sales)+'"></div>'
+      + '<div><label for="ah_'+id+'">Hours served/day</label><input type="number" inputmode="decimal" min="0" step="0.5" id="ah_'+id+'" value="'+esc(hrsVal)+'"></div>'
+      + '<div><label for="ax_'+id+'">Surprise costs</label><input type="number" inputmode="decimal" min="0" step="1" id="ax_'+id+'" placeholder="0" value="'+esc(act.extra==null?'':act.extra)+'"></div>'
+      + '<div><label for="aw_'+id+'">Weather</label><select id="aw_'+id+'"><option value="">—</option>'+weathers.map(function(w){ return '<option'+(act.weather===w?' selected':'')+'>'+w+'</option>'; }).join('')+'</select></div>'
+      + '<div class="span2"><label for="an_'+id+'">Note for next time</label><input type="text" id="an_'+id+'" placeholder="e.g. parked far from the gate" value="'+esc(act.notes||'')+'"></div>'
+      + '</div><div class="row"><button type="button" class="primary small" data-act="'+id+'">Save result</button>'+(EDIT_ACT[e.id]?'<button type="button" class="small" data-cancel-act="'+id+'">Cancel</button>':'')+'<button type="button" class="small" data-open="'+id+'">Open</button><button type="button" class="small" data-del="'+id+'">Delete</button></div></div>';
   }).join('');
   h += done.map(function(x){
     var e = x.e, a = x.a, id = esc(e.id);
     return '<div class="ticket"><h3>'+esc(e.name||'Untitled event')+'</h3><p class="when">'+esc(TYPE_NAME[e.type]||'')+(e.date?' · '+esc(e.date):'')+(e.actual.weather?' · '+esc(e.actual.weather):'')+'</p>'
       + ln('Sold', money(a.sales)) + ln('Kept', '<span class="'+(a.net<0?'neg':'')+'">'+money(a.net)+'</span>') + ln('Per hour', a.perHour==null?'—':money(a.perHour)) + ln('vs. your guess', a.vsPlan==null?'—':Math.round(a.vsPlan*100)+'%')
       + (e.actual.notes?'<p style="margin:8px 0 0;font-size:15px">'+esc(e.actual.notes)+'</p>':'')
-      + '<div class="row"><button type="button" class="small" data-open="'+id+'">Open</button><button type="button" class="small" data-del="'+id+'">Delete</button></div></div>';
+      + '<div class="row"><button type="button" class="small" data-edit-act="'+id+'">Edit result</button><button type="button" class="small" data-open="'+id+'">Open</button><button type="button" class="small" data-del="'+id+'">Delete</button></div></div>';
   }).join('');
   h += '</div>';
   if(isPro() && done.length){
@@ -708,18 +739,19 @@ function renderPro(){
   var h;
   if(!isPro()){
     var bought = /[?&]bought=1/.test(location.search);
-    h = '<div><h2>Pro: the whole season</h2>'
-      + '<p>The calculator stays free. Pro is for trucks that book events every week.</p>'
-      + '<ul><li><b>Unlimited event log</b> (free keeps '+FREE_LOG+')</li><li><b>Your reality check:</b> new estimates adjusted by how your past guesses really turned out</li><li><b>Which kinds of events</b> pay you best per hour</li><li><b>CSV</b> for your bookkeeper, and a <b>backup</b> to move to a new phone</li></ul></div>'
-      + '<div><div class="price">'+PRICE+'<span style="font-size:20px"> a month</span></div><p style="margin:4px 0 12px">First month free, then '+PRICE+' a month. Cancel any time. Paid through Whop.</p>'
-      + '<p><a class="btn primary" href="'+esc(buyUrl())+'" target="_blank" rel="noopener" data-buy="1">Try Pro free for a month</a></p>'
+    h = '<div><h2>Pro: track your whole season</h2>'
+      + '<p><b>Pro unlocks:</b></p>'
+      + '<ul><li><b>Unlimited event log</b> (free keeps '+FREE_LOG+' events)</li><li><b>Your reality check:</b> new estimates adjusted automatically by how your past events really sold</li><li><b>Best event types:</b> see which kinds of events pay you most per hour</li><li><b>CSV export &amp; JSON backup</b> for your bookkeeper or a new phone</li></ul>'
+      + '<p class="free-note"><b>Free forever:</b> full break-even &amp; profit receipt, walk-away limits, counter-offer email, share link, print, and up to '+FREE_LOG+' logged events.</p></div>'
+      + '<div><div class="price">'+PRICE+'<span style="font-size:20px"> a month</span></div><p style="margin:4px 0 12px">First month free, then '+PRICE+' a month. Cancel any time · 30-day refunds · Checkout via Whop.</p>'
+      + '<p><a class="btn primary" href="'+esc(buyUrl())+'" target="_blank" rel="noopener noreferrer" data-buy="1">Try Pro free for a month</a></p>'
       + (bought ? '<p><b>Thanks for buying!</b> Enter the email you paid with to unlock.</p>' : '')
-      + '<label for="proEmail" style="margin-top:14px">Already bought? Enter the email you paid with, or a gift code</label>'
-      + '<div class="row"><input type="text" id="proEmail" autocomplete="email" autocapitalize="off" spellcheck="false" style="flex:1 1 200px"><button type="button" id="btnUnlock">Unlock</button></div>'
+      + '<label for="proEmail" style="margin-top:14px">Already bought? Enter your Whop email or gift code</label>'
+      + '<div class="row"><input type="text" id="proEmail" placeholder="you@example.com or gift code" autocomplete="email" autocapitalize="off" spellcheck="false" style="flex:1 1 200px"><button type="button" id="btnUnlock">Unlock</button></div>'
       + '<p id="proNote" aria-live="polite" style="margin:8px 0 0"></p></div>';
   } else {
     h = '<div><h2>Pro is unlocked</h2><p>On this device'+(PRO.email?', for '+esc(PRO.email):' with a gift code')+'. Thank you.</p></div>'
-      + '<div><p><b>Know other truck owners?</b> Recommend Booking Check and earn 50% of each sale through Whop’s affiliate program: <a href="'+WHOP_PAGE+'" target="_blank" rel="noopener">get your link on Whop</a>.</p></div>';
+      + '<div><p><b>Know other truck owners?</b> Recommend Booking Check and earn 50% of each sale through Whop’s affiliate program: <a href="'+WHOP_PAGE+'" target="_blank" rel="noopener noreferrer">get your link on Whop</a>.</p></div>';
   }
   $('proBody').innerHTML = h;
 }
@@ -737,19 +769,32 @@ function unsaved(){
   return !same(S, DEFAULTS, COSTS) && !log.some(function(s){ return same(S, s, COSTS); });
 }
 function okToReplace(what){ return !unsaved() || confirm(what + ' The numbers on the page now' + (S.evName.trim() ? ' (' + S.evName.trim() + ')' : '') + ' are not in your event log and will be lost. (Cancel, then press "Save to my event log" to keep them.)'); }
+function unsavedEventOnly(){
+  if(EX || SHARED) return false;
+  var all = Object.keys(DEFAULTS).filter(function(k){ return k !== 'cur'; }), ev = all.filter(function(k){ return COSTS.indexOf(k) < 0; });
+  if(same(S, DEFAULTS, ev)) return false;
+  var log = getLog().map(function(e){ return Object.assign({}, DEFAULTS, (e.s && typeof e.s === 'object') ? e.s : {}); });
+  return !log.some(function(s){ return same(S, s, all); });
+}
 function saveToLog(){
   if(!LAST || !LAST.verdict){ note('Fill in a normal day’s orders and your average order first.'); return; }
-  if(EX){ note('These are example numbers. Put in your own before saving.'); return; }
+  if(EX){ note('These are sample numbers. Change your orders, average order, or fee before saving.'); return; }
   var log = getLog();
   if(!isPro() && log.length >= FREE_LOG){ note('The free log holds '+FREE_LOG+' events. Delete one, or get Pro (first month free, then '+PRICE+' a month) for an unlimited log.'); track('log-limit'); uOnce('u-wall'); $('proSec').scrollIntoView({behavior:'smooth'}); return; }
   var snap = {}; Object.keys(DEFAULTS).forEach(function(k){ snap[k] = S[k]; });
-  log.push({id:'e'+Date.now().toString(36), name:S.evName, date:S.evDate, type:S.evType, s:snap, p:Object.assign({}, LAST.p), expSales:LAST.expSales, expProfit:LAST.at.mid.profit, verdict:LAST.verdict, actual:null, saved:new Date().toISOString().slice(0,10)});
+  log.push({id:'e'+Date.now().toString(36)+Math.random().toString(36).slice(2,6), name:S.evName, date:S.evDate, type:S.evType, s:snap, p:Object.assign({}, LAST.p), expSales:LAST.expSales, expProfit:LAST.at.mid.profit, verdict:LAST.verdict, actual:null, saved:new Date().toISOString().slice(0,10)});
   if(!setLog(log)){ note('Couldn’t save: this browser blocks storage (private mode?).'); return; }
   track('log-save'); uCheck(); renderLog(); note('Saved. After the event, put in what you really sold.'+(isPro()?'':' ('+log.length+' of '+FREE_LOG+' free.)'));
 }
 function csv(){
   var lines = [['event','date','kind','days','expected_sales','expected_kept','real_sales','real_kept','per_hour','sold_vs_guess','weather','notes'].join(',')];
-  function c(v){ v = v==null ? '' : String(v); return /[",\n]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v; }
+  function c(v){
+    if(v==null) return '';
+    if(typeof v==='number') return isFinite(v) ? String(v) : '';
+    var s = String(v);
+    if(/^\s*[=+\-@]|^[\t\r]/.test(s)) s = "'" + s;
+    return /[",\r\n]/.test(s) ? '"'+s.replace(/"/g,'""')+'"' : s;
+  }
   getLog().forEach(function(e){ var a = actualOf(e), p = normP(e.p);
     lines.push([e.name,e.date,TYPE_NAME[e.type]||e.type,p.days,Math.round(num(e.expSales)),Math.round(num(e.expProfit)),a?Math.round(a.sales):'',a?Math.round(a.net):'',a&&a.perHour!=null?Math.round(a.perHour):'',a&&a.vsPlan!=null?Math.round(a.vsPlan*100)+'%':'',e.actual?e.actual.weather:'',e.actual?e.actual.notes:''].map(c).join(','));
   });
@@ -778,12 +823,16 @@ document.addEventListener('change', function(e){
   if(t.id==='restoreIn' && t.files && t.files[0]){
     var fr = new FileReader();
     fr.onload = function(){ try{ var o = JSON.parse(fr.result); if(o && Array.isArray(o.log)){
-      var ids = {}; o.log.forEach(function(x){ if(x && x.id) ids[x.id] = JSON.stringify(x); });
+      var cleanLog = o.log.filter(function(x){ return x && typeof x==='object' && x.p && typeof x.p==='object' && typeof x.id==='string'; });
+      var ids = {}; cleanLog.forEach(function(x){ ids[x.id] = JSON.stringify(x); });
       var lost = getLog().filter(function(x){ return ids[x.id] !== JSON.stringify(x); });
       if(lost.length && !confirm('Restore this backup? It replaces your whole event log. ' + lost.length + ' event' + (lost.length === 1 ? '' : 's') + ' here ' + (lost.length === 1 ? 'is' : 'are') + ' not in the backup, or different there, and will be lost: ' + lost.slice(0, 5).map(function(x){ return x.name || 'Untitled event'; }).join(', ') + (lost.length > 5 ? ' …' : '') + '.')){ t.value = ''; note('Nothing was changed.'); return; }
-      setLog(o.log); renderAll(); uCheck(true); note('Backup restored: '+getLog().length+' events.'); } else note('That file isn’t a Booking Check backup.'); }catch(err){ note('That file isn’t a Booking Check backup.'); } };
+      setLog(cleanLog); EDIT_ACT = {}; t.value = ''; renderAll(); uCheck(true); note('Backup restored: '+getLog().length+' events.'); } else { t.value = ''; note('That file isn’t a Booking Check backup.'); } }catch(err){ t.value = ''; note('That file isn’t a Booking Check backup.'); } };
     fr.readAsText(t.files[0]);
   }
+});
+document.addEventListener('keydown', function(e){
+  if(e.key==='Enter' && e.target && e.target.id==='proEmail'){ e.preventDefault(); var btn = $('btnUnlock'); if(btn) btn.click(); }
 });
 document.addEventListener('click', function(e){
   var a = e.target.closest('a[data-buy]'); if(a){ track('buy-click'); return; }
@@ -792,21 +841,25 @@ document.addEventListener('click', function(e){
   if(b.id==='btnSave') return saveToLog();
   if(b.id==='btnShare'){ if(!LAST){ note('Fill in your numbers first.'); return; } track('share'); uExport(); return copy(shareLink(), 'Link copied. Whoever opens it sees these numbers; their own saved numbers stay safe.'); }
   if(b.id==='btnCounter'){ var tx = counterText(LAST, S.evName.trim()); if(!tx){ note('Fill in your numbers first.'); return; } track('counter'); uExport(); return copy(tx, 'Message copied. Read it over, then paste it into your reply to the organizer.'); }
-  if(b.id==='btnPrint'){ track('print'); uExport(); window.print(); return; }
-  if(b.id==='btnExample'){ if(!okToReplace('Load the example?')) return; S = Object.assign({}, DEFAULTS, EXAMPLE, {cur:S.cur}); EX = true; leaveShared(); save(); toForm(); renderAll(); note('Example loaded. Change any number to make it yours.'); return; }
+  if(b.id==='btnPrint'){ if(!LAST){ note('Fill in your numbers first.'); return; } track('print'); uExport(); window.print(); return; }
+  if(b.id==='btnExample' || d.loadExample){ if(!okToReplace('Load the realistic sample?')) return; S = Object.assign({}, DEFAULTS, EXAMPLE, {cur:S.cur}); EX = true; leaveShared(); save(); toForm(); renderAll(); note('Realistic sample loaded. Change any number to make it yours.'); return; }
   if(b.id==='btnClearEx' || b.id==='btnReset'){
+    if(b.id==='btnReset' && unsavedEventOnly() && !confirm('Start a new event? The event numbers on the page' + (S.evName.trim() ? ' (' + S.evName.trim() + ')' : '') + ' are not in your event log and will be cleared. Your truck costs will be kept.')) return;
     var keep = {};
     if(b.id==='btnReset') KEEP_ON_RESET.forEach(function(k){ keep[k] = S[k]; }); else keep = {cur:S.cur};
     S = Object.assign({}, DEFAULTS, keep); EX = false; leaveShared(); save(); toForm(); renderAll();
-    note(b.id==='btnReset' ? 'New event. Your costs, hours and average order were kept.' : 'Example cleared.'); $('evName').focus(); return;
+    note(b.id==='btnReset' ? 'New event. Your costs, hours and average order were kept.' : 'Sample cleared. Enter your own event numbers.'); $('evName').focus(); return;
   }
   if(b.id==='btnMine'){ SHARED = false; S = Object.assign({}, DEFAULTS); EX = false; load(); save(); toForm(); renderAll(); $('sharedNote').hidden = true; note('Back to your own numbers.'); return; }
   if(b.id==='btnHelper'){
     var att = num(S.att), v = Math.max(1, Math.round(num(S.vendors))||1), bp = num(S.buyPct);
     if(!att){ note('Put in the people per day first.'); $('att').focus(); return; }
     var mid = Math.round(att * bp/100 / v);
+    if(!STARTED){ STARTED = true; track('tool-start'); }
+    EX = false; $('exampleNote').hidden = true;
     S.oMid = String(mid); S.oSlow = String(Math.round(mid*0.6)); S.oBusy = String(Math.round(mid*1.4));
-    leaveShared(); save(); toForm(); renderReceipt(); note('Orders filled in: '+S.oSlow+' / '+S.oMid+' / '+S.oBusy+' a day.'); return;
+    leaveShared(); save(); toForm(); renderReceipt(); uCheck();
+    note(mid>0 ? 'Orders filled in: '+S.oSlow+' / '+S.oMid+' / '+S.oBusy+' a day.' : 'Estimated 0 orders/day — check attendance, % who buy, and vendor count.'); return;
   }
   if(b.id==='btnUnlock'){
     var em = ($('proEmail').value||'').trim().toLowerCase();
@@ -829,13 +882,16 @@ document.addEventListener('click', function(e){
     }, function(){ $('proNote').textContent = 'Couldn’t reach the check. Check your connection and try again.'; });
     return;
   }
-  if(b.id==='btnCsv'){ uExport(true); download('event-log.csv', csv(), 'text/csv'); return; }
+  if(b.id==='btnCsv'){ uExport(true); download('event-log.csv', csv(), 'text/csv;charset=utf-8'); return; }
   if(b.id==='btnBackup'){ uExport(true); download('booking-check-backup.json', JSON.stringify({app:'booking-check', v:2, log:getLog()}), 'application/json'); return; }
+  if(d.editAct){ EDIT_ACT[d.editAct] = true; renderLog(); var inp = $('as_'+d.editAct); if(inp) inp.focus(); return; }
+  if(d.cancelAct){ delete EDIT_ACT[d.cancelAct]; renderLog(); return; }
   if(d.act){
     var log = getLog(), e2 = log.filter(function(x){ return x.id===d.act; })[0]; if(!e2) return;
     var sv = $('as_'+d.act).value;
     if(!has(sv) || num(sv)<0){ $('as_'+d.act).focus(); note('Put in your real sales first.'); return; }
     e2.actual = {sales:sv, hours:$('ah_'+d.act).value, extra:$('ax_'+d.act).value, weather:$('aw_'+d.act).value, notes:$('an_'+d.act).value.trim()};
+    delete EDIT_ACT[d.act];
     setLog(log); track('log-result'); renderAll(); note('Result saved.'); return;
   }
   if(d.open){
@@ -935,7 +991,7 @@ if(SRC) track('via-' + SRC, 0, true);
 if(U_TEST && new URLSearchParams(location.search).get('fire') === 'all') U_ALL.forEach(function(n){ track(n + '.' + SRC, 0, true); });   // live check of the u-* events only
 if(GC_CODE){ var gs = document.createElement('script'); gs.async = true; gs.src = '//gc.zgo.at/count.js'; gs.setAttribute('data-goatcounter', 'https://'+GC_CODE+'.goatcounter.com/count'); document.head.appendChild(gs); }
 
-window.__bc = {normP:normP, costsAt:costsAt, breakEven:breakEven, analyze:analyze, maxFor:maxFor, realityFactor:realityFactor, asks:asks, counterText:counterText, setCur:function(c){ CUR=c; }};
+window.__bc = {normP:normP, costsAt:costsAt, breakEven:breakEven, analyze:analyze, maxFor:maxFor, realityFactor:realityFactor, asks:asks, counterText:counterText, csv:csv, setCur:function(c){ CUR=c; }};
 })();
 </script>
 </body>
