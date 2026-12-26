@@ -360,7 +360,8 @@ function has(v){ return v!=='' && v!=null && isFinite(parseFloat(v)); }
 var CUR = '$';
 function money(n){ var r = Math.round(n); if(r===0) return CUR+'0'; return (r<0?'−':'') + CUR + Math.abs(r).toLocaleString('en-US'); }
 function pct(n){ var r = Math.round(n*10)/10; return (r===Math.round(r) ? Math.round(r) : r) + '%'; }
-function say(t){ $('live').textContent=''; setTimeout(function(){ $('live').textContent=t; },30); }
+function say(t){ $('live').textContent=''; clearTimeout(say.t); say.t = setTimeout(function(){ $('live').textContent=t; },30); }
+function localDate(){ var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
 function note(t){ $('actNote').textContent = t; say(t); }
 /* 11-24 (signal vs noise): ?via=<code> is kept for the tab and every event is also counted as "<event>.<code>", so a channel can be
    compared all the way to buy-click; events fired before count.js has loaded are retried instead of lost. */
@@ -368,12 +369,14 @@ var SRC = (function(){ try{ var v = (new URLSearchParams(location.search).get('v
   if(v){ sessionStorage.setItem('bc.src', v); return v; } return sessionStorage.getItem('bc.src') || ''; }catch(e){ return ''; } })();
 /* GoatCounter keeps at most ~4 hits/s per visitor and silently drops the rest (bizz-handbell measured 11-24), so every
    count goes through one queue, 700 ms apart; the first one waits until count.js has sent its own pageview. */
-var GCQ = [], GCBUSY = false;
+var GCQ = [], GCBUSY = false, GC_TRIES = 0;
 function gcDrain(){ if(!GCQ.length){ GCBUSY = false; return; } GCBUSY = true;
-  if(!(window.goatcounter && window.goatcounter.count)){ setTimeout(gcDrain, 500); return; }
+  if(!(window.goatcounter && window.goatcounter.count)){ if(++GC_TRIES > 40){ GCQ.length = 0; GCBUSY = false; return; } setTimeout(gcDrain, 500); return; }
+  GC_TRIES = 0;
   var n = GCQ.shift(); try{ window.goatcounter.count({path:n, title:n, event:true}); }catch(e){} setTimeout(gcDrain, 700); }
 function track(name, tries, plain){ try{ if(!GC_CODE) return;
-  GCQ.push(name); if(SRC && !plain) GCQ.push(name + '.' + SRC);
+  if(GCQ.length >= 200) GCQ.shift();
+  GCQ.push(name); if(SRC && !plain){ if(GCQ.length >= 200) GCQ.shift(); GCQ.push(name + '.' + SRC); }
   if(!GCBUSY){ GCBUSY = true; setTimeout(gcDrain, 1500); }
 }catch(e){} }
 /* ---------- unified funnel (marketing/FUNNEL_STANDARD.md, 12-06): extra u-* events next to the ones above, each once per tab;
@@ -798,7 +801,7 @@ function saveToLog(){
   var log = getLog();
   if(!isPro() && log.length >= FREE_LOG){ note('The free log holds '+FREE_LOG+' events. Delete one, or get Pro (first month free, then '+PRICE+' a month) for an unlimited log.'); track('log-limit'); uOnce('u-wall'); $('proSec').scrollIntoView({behavior:'smooth'}); return; }
   var snap = {}; Object.keys(DEFAULTS).forEach(function(k){ snap[k] = S[k]; });
-  log.push({id:'e'+Date.now().toString(36)+Math.random().toString(36).slice(2,6), name:S.evName, date:S.evDate, type:S.evType, s:snap, p:Object.assign({}, LAST.p), expSales:LAST.expSales, expProfit:LAST.at.mid.profit, verdict:LAST.verdict, actual:null, saved:new Date().toISOString().slice(0,10)});
+  log.push({id:'e'+Date.now().toString(36)+Math.random().toString(36).slice(2,6), name:S.evName, date:S.evDate, type:S.evType, s:snap, p:Object.assign({}, LAST.p), expSales:LAST.expSales, expProfit:LAST.at.mid.profit, verdict:LAST.verdict, actual:null, saved:localDate()});
   if(!setLog(log)){ note('Couldn’t save: this browser blocks storage (private mode?).'); return; }
   track('log-save'); uCheck(); renderLog(); note('Saved. After the event, put in what you really sold.'+(isPro()?'':' ('+log.length+' of '+FREE_LOG+' free.)'));
 }
@@ -837,13 +840,16 @@ document.addEventListener('change', function(e){
   if(t.name==='feeMode'){ S.feeMode = t.value; leaveShared(); save(); renderReceipt(); uCheck(); }
   if(t.id==='evType' || t.id==='cur'){ S[t.id] = t.value; save(); renderAll(); uCheck(); }
   if(t.id==='restoreIn' && t.files && t.files[0]){
+    if(t.files[0].size > 5e6){ t.value = ''; note('That backup file is over 5 MB.'); return; }
     var fr = new FileReader();
+    fr.onerror = function(){ t.value = ''; note('Couldn’t read that file.'); };
     fr.onload = function(){ try{ var o = JSON.parse(fr.result); if(o && Array.isArray(o.log)){
       var cleanLog = o.log.filter(function(x){ return x && typeof x==='object' && x.p && typeof x.p==='object' && typeof x.id==='string'; });
       var ids = {}; cleanLog.forEach(function(x){ ids[x.id] = JSON.stringify(x); });
       var lost = getLog().filter(function(x){ return ids[x.id] !== JSON.stringify(x); });
       if(lost.length && !confirm('Restore this backup? It replaces your whole event log. ' + lost.length + ' event' + (lost.length === 1 ? '' : 's') + ' here ' + (lost.length === 1 ? 'is' : 'are') + ' not in the backup, or different there, and will be lost: ' + lost.slice(0, 5).map(function(x){ return x.name || 'Untitled event'; }).join(', ') + (lost.length > 5 ? ' …' : '') + '.')){ t.value = ''; note('Nothing was changed.'); return; }
-      setLog(cleanLog); EDIT_ACT = {}; t.value = ''; renderAll(); uCheck(true); note('Backup restored: '+getLog().length+' events.'); } else { t.value = ''; note('That file isn’t a Booking Check backup.'); } }catch(err){ t.value = ''; note('That file isn’t a Booking Check backup.'); } };
+      if(!setLog(cleanLog)){ t.value = ''; note('Couldn’t save backup: this browser’s storage is full or blocked.'); return; }
+      EDIT_ACT = {}; t.value = ''; renderAll(); uCheck(true); note('Backup restored: '+getLog().length+' events.'); } else { t.value = ''; note('That file isn’t a Booking Check backup.'); } }catch(err){ t.value = ''; note('That file isn’t a Booking Check backup.'); } };
     fr.readAsText(t.files[0]);
   }
 });
@@ -868,8 +874,8 @@ document.addEventListener('click', function(e){
   }
   if(b.id==='btnMine'){ SHARED = false; S = Object.assign({}, DEFAULTS); EX = false; load(); save(); toForm(); renderAll(); $('sharedNote').hidden = true; note('Back to your own numbers.'); return; }
   if(b.id==='btnHelper'){
-    var att = num(S.att), vRaw = has(S.vendors) && num(S.vendors) > 0, v = Math.max(1, Math.round(num(S.vendors))||1), bp = num(S.buyPct);
-    if(!att){ note('Put in the people per day first.'); $('att').focus(); return; }
+    var att = Math.max(0, num(S.att)), vRaw = has(S.vendors) && num(S.vendors) > 0, v = Math.max(1, Math.round(num(S.vendors))||1), bp = Math.max(0, Math.min(100, num(S.buyPct)));
+    if(!(att > 0)){ note('Put in the people per day first.'); $('att').focus(); return; }
     var mid = Math.round(att * bp/100 / v);
     if(!STARTED){ STARTED = true; track('tool-start'); }
     EX = false; $('exampleNote').hidden = true;
@@ -911,7 +917,8 @@ document.addEventListener('click', function(e){
     if(!has(sv) || num(sv)<0){ $('as_'+d.act).focus(); note('Put in your real sales first.'); return; }
     e2.actual = {sales:sv, hours:$('ah_'+d.act).value, extra:$('ax_'+d.act).value, weather:$('aw_'+d.act).value, notes:$('an_'+d.act).value.trim()};
     delete EDIT_ACT[d.act];
-    setLog(log); track('log-result'); renderAll(); note('Result saved.'); return;
+    if(!setLog(log)){ note('Couldn’t save result: this browser’s storage is full or blocked.'); return; }
+    track('log-result'); renderAll(); note('Result saved.'); return;
   }
   if(d.open){
     var e3 = getLog().filter(function(x){ return x.id===d.open; })[0]; if(!e3) return;
@@ -920,7 +927,7 @@ document.addEventListener('click', function(e){
   }
   if(d.del){
     var l2 = getLog(), e4 = l2.filter(function(x){ return x.id===d.del; })[0];
-    if(e4 && confirm('Delete '+(e4.name||'this event')+' from your log?')){ setLog(l2.filter(function(x){ return x.id!==d.del; })); renderAll(); note('Deleted.'); }
+    if(e4 && confirm('Delete '+(e4.name||'this event')+' from your log?')){ delete EDIT_ACT[d.del]; setLog(l2.filter(function(x){ return x.id!==d.del; })); renderAll(); note('Deleted.'); }
     return;
   }
 });
@@ -970,7 +977,7 @@ function tabSync(o){
   window.addEventListener('pagehide', apply);
   document.addEventListener('input', function(e){ inEl = e.target; inAt = Date.now(); }, true);
   document.addEventListener('pointerdown', function(){ down = true; }, true);
-  ['pointerup', 'pointercancel'].forEach(function(t){ document.addEventListener(t, function(){ down = false; if(document.activeElement !== el0) setTimeout(apply, 0); }, true); });
+  ['pointerup', 'pointercancel'].forEach(function(t){ document.addEventListener(t, function(){ down = false; if(pending && document.activeElement !== el0) setTimeout(apply, 0); }, true); });
   document.addEventListener('focusout', function(){ if(pending) setTimeout(function(){ if(!down) apply(); }, 0); });
   document.addEventListener('click', function(e){ if(pending && e.target !== el0) apply(); }, true);   // a button works on the newest data
   document.addEventListener('change', function(){ if(pending) setTimeout(apply, 0); }, true);
@@ -1005,7 +1012,7 @@ SYNC = tabSync({key: KEY, also: [LOGKEY, PROKEY], keep: '#proEmail,[id^="as_"],[
   if(!SHARED){ S = Object.assign({}, DEFAULTS); EX = false; load(); toForm(); }   // someone else's shared numbers stay up
   renderAll();
 }});
-try{ var seenPro = false; new IntersectionObserver(function(es){ es.forEach(function(x){ if(x.isIntersecting && !seenPro && !isPro()){ seenPro = true; track('pro-view'); } }); }).observe($('proSec')); }catch(e){}
+try{ if(!isPro()){ var seenPro = false, proIO = new IntersectionObserver(function(es){ es.forEach(function(x){ if(x.isIntersecting && !seenPro && !isPro()){ seenPro = true; proIO.disconnect(); track('pro-view'); } }); }); proIO.observe($('proSec')); } }catch(e){}
 if(SRC) track('via-' + SRC, 0, true);
 if(U_TEST && new URLSearchParams(location.search).get('fire') === 'all') U_ALL.forEach(function(n){ track(n + '.' + SRC, 0, true); });   // live check of the u-* events only
 if(GC_CODE){ var gs = document.createElement('script'); gs.async = true; gs.src = '//gc.zgo.at/count.js'; gs.setAttribute('data-goatcounter', 'https://'+GC_CODE+'.goatcounter.com/count'); document.head.appendChild(gs); }
